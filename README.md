@@ -18,6 +18,10 @@ flowchart LR
     E --> G[AI/BI dashboard]
 ```
 
+## Detailed Architecture Diagram:
+<img width="2400" height="1695" alt="image" src="https://github.com/user-attachments/assets/e97c87d8-5ee4-4769-a080-e2dcd5a56a39" />
+
+
 **Stack:** Databricks, PySpark, Delta Lake, Spark SQL, VADER, Hugging Face Transformers, scikit-learn, MLflow, AI/BI Dashboards.
 
 ## Repository contents

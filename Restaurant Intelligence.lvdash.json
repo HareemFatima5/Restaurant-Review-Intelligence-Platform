@@ -1,0 +1,1703 @@
+{
+  "datasets": [
+    {
+      "name": "60d5dcdc",
+      "displayName": "monthly",
+      "queryLines": [
+        "SELECT r.restaurant, m.month, m.review_count, m.rating_sum\r\n",
+        "FROM workspace.yelp.gold_monthly_trends m\r\n",
+        "JOIN workspace.yelp.gold_restaurant_metrics r USING (business_id)"
+      ],
+      "columns": [
+        {
+          "displayName": "Rating",
+          "description": "",
+          "expression": "SUM(rating_sum)/SUM(review_count)"
+        }
+      ]
+    },
+    {
+      "name": "a3fd882f",
+      "displayName": "sentiment",
+      "queryLines": [
+        "SELECT r.restaurant, s.month, s.sentiment, s.reviews\r\n",
+        "FROM (SELECT business_id, month, stack(3, 'Positive', positive, 'Neutral', neutral,\r\n",
+        "             'Negative', negative) AS (sentiment, reviews)\r\n",
+        "      FROM workspace.yelp.gold_monthly_trends) s\r\n",
+        "JOIN workspace.yelp.gold_restaurant_metrics r USING (business_id)"
+      ],
+      "columns": [
+        {
+          "displayName": "negative_rate",
+          "description": "",
+          "expression": "SUM(IF(sentiment='Negative', reviews, 0))/SUM(reviews)"
+        }
+      ]
+    },
+    {
+      "name": "bad3045d",
+      "displayName": "aspects",
+      "queryLines": [
+        "SELECT r.restaurant, a.month, a.aspect, a.mentions, a.negative\r\n",
+        "FROM workspace.yelp.gold_aspect_metrics a\r\n",
+        "JOIN workspace.yelp.gold_restaurant_metrics r USING (business_id)"
+      ],
+      "columns": [
+        {
+          "displayName": "complaint_rate",
+          "description": "",
+          "expression": "SUM(negative)/SUM(mentions)"
+        }
+      ]
+    },
+    {
+      "name": "b8ea1d18",
+      "displayName": "restaurant",
+      "queryLines": [
+        "SELECT restaurant, state,\r\n",
+        "  CASE state\r\n",
+        "    WHEN 'AZ' THEN 'Arizona'    WHEN 'CA' THEN 'California'\r\n",
+        "    WHEN 'DE' THEN 'Delaware'   WHEN 'FL' THEN 'Florida'\r\n",
+        "    WHEN 'ID' THEN 'Idaho'      WHEN 'IL' THEN 'Illinois'\r\n",
+        "    WHEN 'IN' THEN 'Indiana'    WHEN 'LA' THEN 'Louisiana'\r\n",
+        "    WHEN 'MO' THEN 'Missouri'   WHEN 'NV' THEN 'Nevada'\r\n",
+        "    WHEN 'NJ' THEN 'New Jersey' WHEN 'PA' THEN 'Pennsylvania'\r\n",
+        "    WHEN 'TN' THEN 'Tennessee'\r\n",
+        "    ELSE state\r\n",
+        "  END AS state_name,\r\n",
+        "  avg_rating, total_reviews, negative_share,\r\n",
+        "  rating_2020, rating_2021, rating_change, is_open\r\n",
+        "FROM workspace.yelp.gold_restaurant_metrics"
+      ]
+    },
+    {
+      "name": "29768a23",
+      "displayName": "complaints",
+      "queryLines": [
+        "SELECT r.restaurant, s.review_date, s.stars, s.text\r\n",
+        "FROM workspace.yelp.silver_reviews s\r\n",
+        "JOIN workspace.yelp.gold_restaurant_metrics r USING (business_id)\r\n",
+        "WHERE s.stars <= 2 AND s.review_date >= '2021-01-01'"
+      ]
+    },
+    {
+      "name": "d0a8ea22",
+      "displayName": "declines",
+      "queryLines": [
+        "WITH a AS (\r\n",
+        "  SELECT business_id, aspect,\r\n",
+        "    SUM(IF(year(month)=2020,negative,0)) / NULLIF(SUM(IF(year(month)=2020,mentions,0)),0) AS neg20,\r\n",
+        "    SUM(IF(year(month)=2021,negative,0)) / NULLIF(SUM(IF(year(month)=2021,mentions,0)),0) AS neg21,\r\n",
+        "    SUM(IF(year(month)=2020,mentions,0)) AS n20,\r\n",
+        "    SUM(IF(year(month)=2021,mentions,0)) AS n21\r\n",
+        "  FROM workspace.yelp.gold_aspect_metrics GROUP BY business_id, aspect\r\n",
+        ")\r\n",
+        "SELECT r.restaurant, r.rating_change, a.aspect, neg20, neg21\r\n",
+        "FROM a JOIN workspace.yelp.gold_restaurant_metrics r USING (business_id)\r\n",
+        "WHERE r.rating_change<=-0.5 AND r.is_open=1 AND n20>=10 AND n21>=10 AND neg21>neg20\r\n",
+        "QUALIFY row_number() OVER (PARTITION BY business_id ORDER BY neg21-neg20 DESC)=1\r\n",
+        "ORDER BY r.rating_change;"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "4570e26d",
+      "displayName": "Overview",
+      "layout": [
+        {
+          "widget": {
+            "name": "6d01861d",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "60d5dcdc",
+                  "fields": [
+                    {
+                      "name": "measure(Rating)",
+                      "expression": "MEASURE(`Rating`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "<span style=\"text-align:center;display:block;\">Average Rating</span>",
+                  "fields": []
+                }
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "measure(Rating)"
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 3,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "319177e4",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "a3fd882f",
+                  "fields": [
+                    {
+                      "name": "sum(reviews)",
+                      "expression": "SUM(`reviews`)"
+                    },
+                    {
+                      "name": "sentiment",
+                      "expression": "`sentiment`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "<span style=\"text-align:center;display:block;\">Sentiment</span>",
+                  "fields": []
+                }
+              },
+              "version": 3,
+              "widgetType": "pie",
+              "encodings": {
+                "angle": {
+                  "fieldName": "sum(reviews)",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "color": {
+                  "fieldName": "sentiment",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 4,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "total-review-counts",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "60d5dcdc",
+                  "fields": [
+                    {
+                      "name": "sum(review_count)",
+                      "expression": "SUM(`review_count`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "<span style=\"text-align:center;display:block;\">Total Review Counts</span>",
+                  "fields": []
+                }
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(review_count)"
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 0,
+            "width": 3,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "negative-rating",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "a3fd882f",
+                  "fields": [
+                    {
+                      "name": "measure(negative_rate)",
+                      "expression": "MEASURE(`negative_rate`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "<span style=\"text-align:center;display:block;\">Negative Review Share</span>",
+                  "fields": []
+                }
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "measure(negative_rate)",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 2
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 0,
+            "width": 3,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "avg-restaurant-rating-by-state",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "b8ea1d18",
+                  "fields": [
+                    {
+                      "name": "state_name",
+                      "expression": "`state_name`"
+                    },
+                    {
+                      "name": "sum(avg_rating)",
+                      "expression": "SUM(`avg_rating`)"
+                    },
+                    {
+                      "name": "ref3",
+                      "expression": "SUM(`total_reviews`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "<span style=\"text-align:center;display:block;\">Avg Restaurant Rating by State</span>",
+                  "fields": []
+                }
+              },
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "state_name",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "y-reversed"
+                    }
+                  }
+                },
+                "y": {
+                  "fieldName": "sum(avg_rating)",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "label": {
+                  "show": true
+                },
+                "tooltip": {
+                  "content": {
+                    "value": "{{ field:ref3 }} ",
+                    "fields": [
+                      {
+                        "fieldName": "ref3",
+                        "queryName": "main_query"
+                      }
+                    ]
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 2,
+            "width": 7,
+            "height": 5
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1"
+    },
+    {
+      "name": "5e5690a3",
+      "displayName": "Trends",
+      "layout": [
+        {
+          "widget": {
+            "name": "average-rating",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "60d5dcdc",
+                  "fields": [
+                    {
+                      "name": "measure(Rating)",
+                      "expression": "MEASURE(`Rating`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "<span style=\"text-align:center;display:block;\">Average Rating</span>",
+                  "fields": []
+                }
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "measure(Rating)"
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 3,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "total-reviews",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "60d5dcdc",
+                  "fields": [
+                    {
+                      "name": "sum(review_count)",
+                      "expression": "SUM(`review_count`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "<span style=\"text-align:center;display:block;\">Total Reviews</span>",
+                  "fields": []
+                }
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(review_count)"
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 0,
+            "width": 4,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "sentiment",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "a3fd882f",
+                  "fields": [
+                    {
+                      "name": "sum(reviews)",
+                      "expression": "SUM(`reviews`)"
+                    },
+                    {
+                      "name": "sentiment",
+                      "expression": "`sentiment`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "<span style=\"text-align:center;display:block;\">Sentiment</span>",
+                  "fields": []
+                }
+              },
+              "version": 3,
+              "widgetType": "pie",
+              "encodings": {
+                "angle": {
+                  "fieldName": "sum(reviews)",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "color": {
+                  "fieldName": "sentiment",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 1,
+            "width": 4,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "rating-trend",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "60d5dcdc",
+                  "fields": [
+                    {
+                      "name": "monthly(month)",
+                      "expression": "DATE_TRUNC(\"MONTH\", `month`)"
+                    },
+                    {
+                      "name": "measure(Rating)",
+                      "expression": "MEASURE(`Rating`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "<span style=\"text-align:center;display:block;\">Rating Trend</span>",
+                  "fields": []
+                }
+              },
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "monthly(month)",
+                  "scale": {
+                    "type": "temporal"
+                  }
+                },
+                "y": {
+                  "fieldName": "measure(Rating)",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 5,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "restaurant-comparison",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "b8ea1d18",
+                  "fields": [
+                    {
+                      "name": "restaurant",
+                      "expression": "`restaurant`"
+                    },
+                    {
+                      "name": "state",
+                      "expression": "`state`"
+                    },
+                    {
+                      "name": "avg_rating",
+                      "expression": "`avg_rating`"
+                    },
+                    {
+                      "name": "total_reviews",
+                      "expression": "`total_reviews`"
+                    },
+                    {
+                      "name": "negative_share",
+                      "expression": "`negative_share`"
+                    },
+                    {
+                      "name": "rating_2020",
+                      "expression": "`rating_2020`"
+                    },
+                    {
+                      "name": "rating_2021",
+                      "expression": "`rating_2021`"
+                    },
+                    {
+                      "name": "rating_change",
+                      "expression": "`rating_change`"
+                    },
+                    {
+                      "name": "is_open",
+                      "expression": "`is_open`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Restaurant Comparison",
+                  "fields": []
+                }
+              },
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "restaurant"
+                  },
+                  {
+                    "fieldName": "state"
+                  },
+                  {
+                    "fieldName": "avg_rating"
+                  },
+                  {
+                    "fieldName": "total_reviews"
+                  },
+                  {
+                    "fieldName": "negative_share"
+                  },
+                  {
+                    "fieldName": "rating_2020"
+                  },
+                  {
+                    "fieldName": "rating_2021"
+                  },
+                  {
+                    "fieldName": "rating_change"
+                  },
+                  {
+                    "fieldName": "is_open"
+                  }
+                ]
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 11,
+            "width": 12,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "recent-complaints",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "29768a23",
+                  "fields": [
+                    {
+                      "name": "restaurant",
+                      "expression": "`restaurant`"
+                    },
+                    {
+                      "name": "stars",
+                      "expression": "`stars`"
+                    },
+                    {
+                      "name": "text",
+                      "expression": "`text`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Recent Complaints",
+                  "fields": []
+                }
+              },
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "restaurant"
+                  },
+                  {
+                    "fieldName": "stars"
+                  },
+                  {
+                    "fieldName": "text"
+                  }
+                ]
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 22,
+            "width": 12,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "ratings-declined",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "d0a8ea22",
+                  "fields": [
+                    {
+                      "name": "restaurant",
+                      "expression": "`restaurant`"
+                    },
+                    {
+                      "name": "rating_change",
+                      "expression": "`rating_change`"
+                    },
+                    {
+                      "name": "aspect",
+                      "expression": "`aspect`"
+                    },
+                    {
+                      "name": "neg20",
+                      "expression": "`neg20`"
+                    },
+                    {
+                      "name": "neg21",
+                      "expression": "`neg21`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Why ratings declined",
+                  "fields": []
+                }
+              },
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "restaurant"
+                  },
+                  {
+                    "fieldName": "rating_change"
+                  },
+                  {
+                    "fieldName": "aspect"
+                  },
+                  {
+                    "fieldName": "neg20"
+                  },
+                  {
+                    "fieldName": "neg21"
+                  }
+                ]
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 17,
+            "width": 12,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "review-volume-rating-time",
+            "queries": [
+              {
+                "name": "combo_primary_1",
+                "query": {
+                  "datasetName": "60d5dcdc",
+                  "fields": [
+                    {
+                      "name": "yearly(month)",
+                      "expression": "DATE_TRUNC(\"YEAR\", `month`)"
+                    },
+                    {
+                      "name": "sum(review_count)",
+                      "expression": "SUM(`review_count`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "combo_secondary_1",
+                "query": {
+                  "datasetName": "60d5dcdc",
+                  "fields": [
+                    {
+                      "name": "yearly(month)",
+                      "expression": "DATE_TRUNC(\"YEAR\", `month`)"
+                    },
+                    {
+                      "name": "measure(Rating)",
+                      "expression": "MEASURE(`Rating`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "<span style=\"text-align:center;display:block;\">Review Volume and Rating Over Time</span>",
+                  "fields": []
+                }
+              },
+              "version": 2,
+              "widgetType": "combo",
+              "encodings": {
+                "x": {
+                  "fieldName": "yearly(month)",
+                  "scale": {
+                    "type": "temporal"
+                  }
+                },
+                "y": {
+                  "primary": {
+                    "scale": {
+                      "type": "quantitative"
+                    },
+                    "layers": [
+                      {
+                        "visual": "bar",
+                        "encodings": {
+                          "value": {
+                            "fields": [
+                              {
+                                "fieldName": "sum(review_count)"
+                              }
+                            ]
+                          }
+                        },
+                        "queryName": "combo_primary_1"
+                      }
+                    ]
+                  },
+                  "secondary": {
+                    "scale": {
+                      "type": "quantitative"
+                    },
+                    "layers": [
+                      {
+                        "visual": "line",
+                        "encodings": {
+                          "value": {
+                            "fields": [
+                              {
+                                "fieldName": "measure(Rating)"
+                              }
+                            ]
+                          }
+                        },
+                        "queryName": "combo_secondary_1"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "how-sentiment-changed",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "a3fd882f",
+                  "fields": [
+                    {
+                      "name": "sentiment",
+                      "expression": "`sentiment`"
+                    },
+                    {
+                      "name": "yearly(month)",
+                      "expression": "DATE_TRUNC(\"YEAR\", `month`)"
+                    },
+                    {
+                      "name": "sum(reviews)",
+                      "expression": "SUM(`reviews`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "<span style=\"text-align:center;display:block;\">How Sentiment Has Changed</span>",
+                  "fields": []
+                }
+              },
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "yearly(month)",
+                  "scale": {
+                    "type": "temporal"
+                  }
+                },
+                "y": {
+                  "fieldName": "sum(reviews)",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "color": {
+                  "fieldName": "sentiment",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 5,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "941b0b42",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "b8ea1d18",
+                  "fields": [
+                    {
+                      "name": "restaurant",
+                      "expression": "`restaurant`"
+                    },
+                    {
+                      "name": "state",
+                      "expression": "`state`"
+                    },
+                    {
+                      "name": "avg_rating",
+                      "expression": "`avg_rating`"
+                    },
+                    {
+                      "name": "total_reviews",
+                      "expression": "`total_reviews`"
+                    },
+                    {
+                      "name": "negative_share",
+                      "expression": "`negative_share`"
+                    },
+                    {
+                      "name": "is_open",
+                      "expression": "`is_open`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Restaurant Comparison",
+                  "fields": []
+                }
+              },
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "restaurant"
+                  },
+                  {
+                    "fieldName": "state"
+                  },
+                  {
+                    "fieldName": "avg_rating"
+                  },
+                  {
+                    "fieldName": "total_reviews"
+                  },
+                  {
+                    "fieldName": "negative_share"
+                  },
+                  {
+                    "fieldName": "is_open"
+                  }
+                ]
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 11,
+            "width": 12,
+            "height": 6
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1"
+    },
+    {
+      "name": "551c720a",
+      "displayName": "Global Filters",
+      "layout": [
+        {
+          "widget": {
+            "name": "restaurant",
+            "queries": [
+              {
+                "name": "dashboards/01f1f53db36011db9028a16ac7168dbe/datasets/01f1f53def0416e7bda22cd20b11f590_restaurant",
+                "query": {
+                  "datasetName": "60d5dcdc",
+                  "fields": [
+                    {
+                      "name": "restaurant",
+                      "expression": "`restaurant`"
+                    },
+                    {
+                      "name": "restaurant_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "dashboards/01f1f53db36011db9028a16ac7168dbe/datasets/01f1f53e7bf81684a624414ad2b8cb98_restaurant",
+                "query": {
+                  "datasetName": "bad3045d",
+                  "fields": [
+                    {
+                      "name": "restaurant",
+                      "expression": "`restaurant`"
+                    },
+                    {
+                      "name": "restaurant_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "dashboards/01f1f53db36011db9028a16ac7168dbe/datasets/01f1f53ec42b10c598731103fcc10675_restaurant",
+                "query": {
+                  "datasetName": "29768a23",
+                  "fields": [
+                    {
+                      "name": "restaurant",
+                      "expression": "`restaurant`"
+                    },
+                    {
+                      "name": "restaurant_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "dashboards/01f1f53db36011db9028a16ac7168dbe/datasets/01f1f53e110619b4904ee598b0ed3bce_restaurant",
+                "query": {
+                  "datasetName": "a3fd882f",
+                  "fields": [
+                    {
+                      "name": "restaurant",
+                      "expression": "`restaurant`"
+                    },
+                    {
+                      "name": "restaurant_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "dashboards/01f1f53db36011db9028a16ac7168dbe/datasets/01f1f53ef6a213099e462d8e142239f4_restaurant",
+                "query": {
+                  "datasetName": "d0a8ea22",
+                  "fields": [
+                    {
+                      "name": "restaurant",
+                      "expression": "`restaurant`"
+                    },
+                    {
+                      "name": "restaurant_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Restaurant",
+                  "fields": []
+                }
+              },
+              "widgetType": "filter-multi-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "restaurant",
+                    "queryName": "dashboards/01f1f53db36011db9028a16ac7168dbe/datasets/01f1f53def0416e7bda22cd20b11f590_restaurant"
+                  },
+                  {
+                    "fieldName": "restaurant",
+                    "queryName": "dashboards/01f1f53db36011db9028a16ac7168dbe/datasets/01f1f53e7bf81684a624414ad2b8cb98_restaurant"
+                  },
+                  {
+                    "fieldName": "restaurant",
+                    "queryName": "dashboards/01f1f53db36011db9028a16ac7168dbe/datasets/01f1f53ec42b10c598731103fcc10675_restaurant"
+                  },
+                  {
+                    "fieldName": "restaurant",
+                    "queryName": "dashboards/01f1f53db36011db9028a16ac7168dbe/datasets/01f1f53e110619b4904ee598b0ed3bce_restaurant"
+                  },
+                  {
+                    "fieldName": "restaurant",
+                    "queryName": "dashboards/01f1f53db36011db9028a16ac7168dbe/datasets/01f1f53ef6a213099e462d8e142239f4_restaurant"
+                  }
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 1,
+            "height": 2
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_GLOBAL_FILTERS",
+      "layoutVersion": "GRID_V1"
+    },
+    {
+      "name": "82635879",
+      "displayName": "Root Causes",
+      "layout": [
+        {
+          "widget": {
+            "name": "complaint-rate-aspect-year",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "bad3045d",
+                  "fields": [
+                    {
+                      "name": "measure(complaint_rate)",
+                      "expression": "MEASURE(`complaint_rate`)"
+                    },
+                    {
+                      "name": "yearly(month)",
+                      "expression": "DATE_TRUNC(\"YEAR\", `month`)"
+                    },
+                    {
+                      "name": "aspect",
+                      "expression": "`aspect`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "<span style=\"text-align:center;display:block;\">Complaint Rate by Aspect and Year</span>",
+                  "fields": []
+                }
+              },
+              "version": 3,
+              "widgetType": "heatmap",
+              "encodings": {
+                "x": {
+                  "fieldName": "yearly(month)",
+                  "scale": {
+                    "type": "temporal"
+                  }
+                },
+                "y": {
+                  "fieldName": "aspect",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "color": {
+                  "fieldName": "measure(complaint_rate)",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 0,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "complaint-rise-declining-restaurants-2020-vs-2021",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "d0a8ea22",
+                  "fields": [
+                    {
+                      "name": "aspect",
+                      "expression": "`aspect`"
+                    },
+                    {
+                      "name": "neg20",
+                      "expression": "`neg20`"
+                    },
+                    {
+                      "name": "neg21",
+                      "expression": "`neg21`"
+                    },
+                    {
+                      "name": "ref1",
+                      "expression": "`aspect`"
+                    },
+                    {
+                      "name": "ref2",
+                      "expression": "`neg20`"
+                    },
+                    {
+                      "name": "ref3",
+                      "expression": "`neg21`"
+                    },
+                    {
+                      "name": "ref4",
+                      "expression": "`restaurant`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "<span style=\"text-align:center;display:block;\">Complaint Rise in Declining Restaurants (2020 vs 2021)</span>",
+                  "fields": []
+                }
+              },
+              "version": 3,
+              "widgetType": "scatter",
+              "encodings": {
+                "x": {
+                  "fieldName": "neg20",
+                  "displayName": "2020",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "y": {
+                  "fieldName": "neg21",
+                  "displayName": "2021",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "color": {
+                  "fieldName": "aspect",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "tooltip": {
+                  "content": {
+                    "value": "aspect: {{ field:ref1 }}\n\nneg20: {{ field:ref2 }}\n\nneg21: {{ field:ref3 }}\n\nrestaurant: {{ field:ref4 }} \n<p>&nbsp;</p>\n",
+                    "fields": [
+                      {
+                        "fieldName": "ref1",
+                        "queryName": "main_query"
+                      },
+                      {
+                        "fieldName": "ref2",
+                        "queryName": "main_query"
+                      },
+                      {
+                        "fieldName": "ref3",
+                        "queryName": "main_query"
+                      },
+                      {
+                        "fieldName": "ref4",
+                        "queryName": "main_query"
+                      }
+                    ]
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 6,
+            "width": 12,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "d7051aa5",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "d0a8ea22",
+                  "fields": [
+                    {
+                      "name": "restaurant",
+                      "expression": "`restaurant`"
+                    },
+                    {
+                      "name": "rating_change",
+                      "expression": "`rating_change`"
+                    },
+                    {
+                      "name": "aspect",
+                      "expression": "`aspect`"
+                    },
+                    {
+                      "name": "neg20",
+                      "expression": "`neg20`"
+                    },
+                    {
+                      "name": "neg21",
+                      "expression": "`neg21`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Why ratings declined",
+                  "fields": []
+                }
+              },
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "restaurant"
+                  },
+                  {
+                    "fieldName": "rating_change"
+                  },
+                  {
+                    "fieldName": "aspect"
+                  },
+                  {
+                    "fieldName": "neg20"
+                  },
+                  {
+                    "fieldName": "neg21"
+                  }
+                ]
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 12,
+            "width": 12,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "2db48fd2",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "bad3045d",
+                  "fields": [
+                    {
+                      "name": "aspect",
+                      "expression": "`aspect`"
+                    },
+                    {
+                      "name": "measure(complaint_rate)",
+                      "expression": "MEASURE(`complaint_rate`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "<span style=\"text-align:center;display:block\">Complaint Percentage by Aspect</span>",
+                  "fields": []
+                }
+              },
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "aspect",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "y-reversed"
+                    }
+                  }
+                },
+                "y": {
+                  "fieldName": "measure(complaint_rate)",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 2
+                    }
+                  },
+                  "displayName": "Complaint Percent",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 6,
+            "height": 6
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1"
+    },
+    {
+      "name": "d9bfdf1b",
+      "displayName": "Voice and Actions",
+      "layout": [
+        {
+          "widget": {
+            "name": "292e3674",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "29768a23",
+                  "fields": [
+                    {
+                      "name": "restaurant",
+                      "expression": "`restaurant`"
+                    },
+                    {
+                      "name": "stars",
+                      "expression": "`stars`"
+                    },
+                    {
+                      "name": "text",
+                      "expression": "`text`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Recent Complaints (Recent Low-Rated Reviews)",
+                  "fields": []
+                }
+              },
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "restaurant"
+                  },
+                  {
+                    "fieldName": "stars"
+                  },
+                  {
+                    "fieldName": "text"
+                  }
+                ]
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "536672c5",
+            "spec": {
+              "widgetType": "text",
+              "version": 1,
+              "encodings": {
+                "text": {
+                  "lines": [
+                    "### Recommended Actions\n",
+                    "\n",
+                    "- Review service at declining restaurants first, since it worsened most often.\n",
+                    "- Check food quality next.\n",
+                    "- Track complaint rates monthly to catch declines early."
+                  ],
+                  "fields": []
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 8,
+            "width": 12,
+            "height": 2
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1"
+    }
+  ],
+  "uiSettings": {
+    "theme": {
+      "canvasBackgroundColor": {
+        "light": "#FAFAFB",
+        "dark": "#1F272D"
+      },
+      "widgetBackgroundColor": {
+        "light": "#FFFFFF",
+        "dark": "#111212"
+      },
+      "fontColor": {
+        "light": "#11171C",
+        "dark": "#E8ECF0"
+      },
+      "selectionColor": {
+        "light": "#2272B4",
+        "dark": "#8ACAFF"
+      },
+      "visualizationColors": [
+        "#077A9D",
+        "#FFAB00",
+        "#00A972",
+        "#FF3621",
+        "#8BCAE7",
+        "#AB4057",
+        "#99DDB4",
+        "#FCA4A1",
+        "#919191",
+        "#BF7080"
+      ],
+      "widgetHeaderAlignment": "LEFT"
+    },
+    "applyModeEnabled": false
+  }
+}

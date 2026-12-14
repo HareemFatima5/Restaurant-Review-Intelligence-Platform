@@ -98,6 +98,6 @@ These are associations, not proof of cause.
 
 | Role | Member |
 |---|---|
-| Data engineering |[Hareem Fatima] (https://github.com/HareemFatima5)|
-| NLP and machine learning | [Misbah Shaheen] (https://github.com/Misbah-shaheen) |
-| Gold layer, analytics and dashboard | [Fizza Kashif] (https://github.com/fizza49) |
+| Data engineering | [Hareem Fatima](https://github.com/HareemFatima5) |
+| NLP and machine learning | [Misbah Shaheen](https://github.com/Misbah-shaheen) |
+| Gold layer, analytics and dashboard | [Fizza Kashif](https://github.com/fizza49) |

@@ -19,10 +19,28 @@ flowchart LR
 ```
 
 ## Detailed Architecture Diagram:
-<img width="2400" height="1695" alt="image" src="https://github.com/user-attachments/assets/e97c87d8-5ee4-4769-a080-e2dcd5a56a39" />
+<img width="2400" height="1695" alt="image" src="https://github.com/user-attachments/assets/fdc54242-35b8-4e86-bf33-3d5fe6c87f24" />
 
 
-**Stack:** Databricks, PySpark, Delta Lake, Spark SQL, VADER, Hugging Face Transformers, scikit-learn, MLflow, AI/BI Dashboards.
+## Orchestration
+
+The four stages are chained as one Databricks Job on serverless compute. Each task starts only after the one before it succeeds, so a failed step stops bad data from reaching the Gold tables and the dashboard.
+
+```mermaid
+flowchart LR
+    T1[bronze_silver] --> T2[nlp] --> T3[gold] --> T4[validation]
+```
+
+| Task | Notebook | Run time |
+|---|---|---|
+| `bronze_silver` | `PNDS_Project` | about 4 min 33 s |
+| `nlp` | `Student2_NLP_Notebook_Final` | about 1 h 12 min |
+| `gold` | `Gold_Analytics` | about 30 s |
+| `validation` | `04_validation` | about 19 s |
+
+The job is **batch** and is triggered manually with **Run now**. It has no schedule, and there is no streaming. A full run takes roughly 1 hour 17 minutes, almost all of it in the `nlp` task.
+
+**Stack:** Databricks (Unity Catalog, Jobs, SQL warehouses), PySpark, Delta Lake, Spark SQL, VADER, Hugging Face Transformers, scikit-learn, MLflow, AI/BI Dashboards.
 
 ## Repository contents
 
@@ -31,6 +49,7 @@ flowchart LR
 | `PNDS_Project` | Ingestion, Bronze and Silver layers, data quality |
 | `Student2_NLP_Notebook_Final` | Sentiment, aspect extraction, evaluation, MLflow, batch inference |
 | `Gold_Analytics` | Gold tables and SQL analysis |
+| `04_validation` | Final validation task of the job |
 
 ## Data
 
@@ -53,10 +72,11 @@ Reviews run from February 2005 to 19 January 2022.
 
 1. Create the schema `workspace.yelp` and the volume `raw`.
 2. Upload the files to `/Volumes/workspace/yelp/raw/business/` and `/Volumes/workspace/yelp/raw/review/`.
-3. Run `PNDS_Project`. Before the Silver reviews step, make sure the cleaned review DataFrame `rev` is defined.
-4. Run `Student2_NLP_Notebook_Final`. Full inference covers millions of reviews, so check your compute quota first.
-5. Run `Gold_Analytics`.
-6. Build the dashboard on the Gold tables.
+3. Create a Databricks Job with four tasks in this order: `bronze_silver` (`PNDS_Project`), `nlp` (`Student2_NLP_Notebook_Final`), `gold` (`Gold_Analytics`) and `validation` (`04_validation`). Make each task depend on the one before it, and use serverless compute.
+4. Click **Run now**. Full NLP inference covers millions of reviews, so check your compute quota first.
+5. Build the dashboard on the Gold tables.
+
+To run the stages by hand instead, run the same four notebooks in that order. Before the Silver reviews step in `PNDS_Project`, make sure the cleaned review DataFrame `rev` is defined.
 
 Team members need `USE CATALOG` on `workspace`, plus `USE SCHEMA`, `SELECT` and `CREATE TABLE` on `workspace.yelp`.
 
@@ -93,6 +113,7 @@ These are associations, not proof of cause.
 - There is no human-labelled evaluation set.
 - Keyword matching misses implicit aspects, and VADER struggles with sarcasm.
 - January 2022 is a partial month, and COVID-19 may affect the 2020 to 2021 comparison.
+- The job is started by hand and does not run on a schedule, and rejected records are filtered out rather than kept in a quarantine table.
 
 ## Team
 
